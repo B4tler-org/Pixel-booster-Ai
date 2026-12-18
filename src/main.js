@@ -1,3 +1,5 @@
+import '@fontsource-variable/inter';
+import '@fontsource-variable/outfit';
 import './style.css';
 import {
   validateFile, loadOriented, hasAlpha, applyAlpha, encode, thumbnail,
@@ -97,7 +99,8 @@ function deviceInfo() {
     `WebGL: ${gl}`,
     `Device memory: ${navigator.deviceMemory ? '~' + navigator.deviceMemory + ' GB' : 'unknown'}`,
     `CPU threads: ${navigator.hardwareConcurrency || 'unknown'}`,
-    `AI processor in use: ${state.backend || 'not started yet'}`
+    `AI processor in use: ${state.backend || 'not started yet'}`,
+    `Terms accepted: ${accepted ? 'yes' : 'no'}`
   ];
   $('#devInfo').innerHTML = '';
   items.forEach((t) => { const li = document.createElement('li'); li.textContent = t; $('#devInfo').appendChild(li); });
@@ -114,6 +117,8 @@ function route() {
   PAGES.forEach((p) => show($('#page-' + p), p === h));
   document.title = isPage ? `${TITLES[h]} – PixelBoost AI` : 'PixelBoost AI – Make Every Pixel Count';
   if (h === 'settings') deviceInfo();
+  document.querySelectorAll('#dock a').forEach((a) => a.classList.toggle('active', a.dataset.t === h));
+  updateConsent();
   if (isPage) window.scrollTo(0, 0);
   else if (h) requestAnimationFrame(() => { const t = document.getElementById(h); if (t) t.scrollIntoView(); });
 }
@@ -131,6 +136,7 @@ $('#removeBtn').addEventListener('click', clearImage);
 $('#anotherBtn').addEventListener('click', () => { clearImage(); el.file.click(); });
 
 async function handleFile(file) {
+  if (!accepted) return updateConsent();
   if (state.busy) return setError('Please wait until processing finishes.');
   const problem = validateFile(file);
   if (problem) return setError(problem);
@@ -200,9 +206,23 @@ function updateWarn() {
 el.btn.addEventListener('click', enhance);
 $('#cancelBtn').addEventListener('click', () => { state.cancel = true; el.status.textContent = 'Cancelling after the current tile…'; });
 
+let pending = null;
+function paint(p, extra) {
+  const scheduled = !!pending;
+  pending = { p, extra };
+  if (scheduled) return;
+  requestAnimationFrame(() => {
+    const { p: pp, extra: ee } = pending;
+    pending = null;
+    el.fill.style.transform = `scaleX(${pp})`;
+    el.status.textContent = `Enhancing… ${Math.round(pp * 100)}%${ee}`;
+  });
+}
+
 function fmtEta(s) { return s > 90 ? `~${Math.round(s / 60)} min left` : `~${Math.max(1, Math.round(s))} s left`; }
 
 async function enhance() {
+  if (!accepted) return updateConsent();
   if (state.busy || !state.canvas) return;
   const s = getScale();
   const cat = getCat();
@@ -214,11 +234,12 @@ async function enhance() {
 
   state.busy = true;
   state.cancel = false;
+  document.body.classList.add('processing');
   el.btn.disabled = true;
   el.btn.textContent = 'Processing…';
   setError('');
   show(el.prog);
-  el.fill.style.width = '0%';
+  el.fill.style.transform = 'scaleX(0)';
   el.status.textContent = 'Downloading AI engine…';
   let wake = null;
   try { wake = await navigator.wakeLock?.request('screen'); } catch { /* optional */ }
@@ -227,19 +248,16 @@ async function enhance() {
     const { upscaleCanvas } = await import('./upscaler.js');
     const info = await upscaleCanvas(
       state.canvas, s,
-      { model, tile: st.tile, overlap: st.overlap, recover: st.recover, backend: st.backend },
+      { model, tile: st.tile, overlap: st.overlap, recover: st.recover, backend: st.backend, thread: st.thread },
       (t) => { el.status.textContent = t; },
-      (p, eta) => {
-        el.fill.style.width = Math.round(p * 100) + '%';
-        el.status.textContent = `Enhancing… ${Math.round(p * 100)}%` + (eta ? ` · ${fmtEta(eta)}` : '');
-      },
+      (p, eta) => paint(p, eta ? ` · ${fmtEta(eta)}` : ''),
       () => state.cancel
     );
     state.backend = info.backend;
     if (state.alpha) applyAlpha(info.canvas, state.canvas);
     const png = await encode(info.canvas, 'image/png');
     await showResult(info, png, s, cat);
-    el.fill.style.width = '100%';
+    el.fill.style.transform = 'scaleX(1)';
     el.status.textContent = 'Done.';
   } catch (e) {
     console.error(e);
@@ -256,6 +274,7 @@ async function enhance() {
   } finally {
     if (wake) wake.release().catch(() => {});
     state.busy = false;
+    document.body.classList.remove('processing');
     el.btn.textContent = 'Enhance Image';
     updateWarn();
   }
@@ -277,7 +296,7 @@ async function showResult(info, pngBlob, scale, cat) {
   el.after.src = state.resultUrl;
   el.outDims.textContent = `${canvas.width} × ${canvas.height} px`;
   el.outSize.textContent = `PNG ${fmtBytes(pngBlob.size)}`;
-  el.outBackend.textContent = `${MODEL_NAMES[info.model]} · ${info.backend} · ${info.tile}px tiles${state.alpha ? ' · transparency resized with standard interpolation' : ''}`;
+  el.outBackend.textContent = `${MODEL_NAMES[info.model]} · ${info.backend} · ${info.tile}px tiles · ${info.thread === 'worker' ? 'background thread' : 'main thread'}${info.level ? ' · safe GPU mode ' + info.level : ''}${state.alpha ? ' · transparency resized with standard interpolation' : ''}${info.suspect ? ` · ⚠ ${info.suspect} tile(s) looked unusual. If you see blocky areas, set Processor to CPU only in Settings, or use the Fast model.` : ''}`;
   setZoom(1);
   setPos(50);
   show(el.result);
@@ -414,6 +433,48 @@ const gal = $('#galGrid');
     obs.disconnect();
   }).observe(d);
 });
+
+/* ---------- Terms acceptance gate ---------- */
+const CONSENT_KEY = 'pbai.consent.v1';
+const CONSENT_VER = '2026-12-18';
+let accepted = false;
+try { accepted = localStorage.getItem(CONSENT_KEY) === CONSENT_VER; } catch { /* storage unavailable */ }
+
+function updateConsent() {
+  const h = location.hash.replace('#', '');
+  const open = !accepted && !PAGES.includes(h);
+  show($('#consent'), open);
+  document.body.classList.toggle('locked', open);
+  ['topbar', 'dock', 'shell'].forEach((id) => { const n = document.getElementById(id); if (n) n.inert = open; });
+  if (open) $('#acceptBtn').focus({ preventScroll: true });
+}
+$('#acceptBtn').addEventListener('click', () => {
+  accepted = true;
+  try { localStorage.setItem(CONSENT_KEY, CONSENT_VER); } catch { /* ignore */ }
+  show($('#declineMsg'), false);
+  updateConsent();
+});
+$('#declineBtn').addEventListener('click', () => show($('#declineMsg')));
+$('#withdraw').addEventListener('click', () => {
+  accepted = false;
+  try { localStorage.removeItem(CONSENT_KEY); } catch { /* ignore */ }
+  location.hash = '#workspace';
+  updateConsent();
+});
+
+/* ---------- Decorations ---------- */
+document.querySelectorAll('.track').forEach((t) => { t.innerHTML += t.innerHTML; });
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('#dock a')];
+  const io = new IntersectionObserver((entries) => {
+    if (PAGES.includes(location.hash.replace('#', ''))) return;
+    entries.forEach((en) => {
+      if (!en.isIntersecting) return;
+      links.forEach((a) => a.classList.toggle('active', a.dataset.t === en.target.id));
+    });
+  }, { rootMargin: '-40% 0px -55% 0px' });
+  ['workspace', 'gallery', 'features', 'faq'].forEach((id) => { const n = document.getElementById(id); if (n) io.observe(n); });
+}
 
 /* ---------- Start ---------- */
 syncControls();

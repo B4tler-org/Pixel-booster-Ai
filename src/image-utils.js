@@ -28,7 +28,7 @@ export async function loadOriented(file) {
   const c = document.createElement('canvas');
   c.width = bmp.width;
   c.height = bmp.height;
-  c.getContext('2d').drawImage(bmp, 0, 0);
+  c.getContext('2d', { willReadFrequently: true }).drawImage(bmp, 0, 0);
   if (bmp.close) bmp.close();
   return c;
 }

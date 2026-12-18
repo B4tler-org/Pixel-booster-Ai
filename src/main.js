@@ -3,13 +3,21 @@ import {
   validateFile, loadOriented, hasAlpha, applyAlpha, encode, thumbnail,
   fmtBytes, OUT_WARN_PX, OUT_MAX_PX
 } from './image-utils.js';
+import { getSettings, saveSettings, resetSettings, applyTheme } from './settings.js';
 
 const $ = (s) => document.querySelector(s);
 const show = (el, on = true) => { el.hidden = !on; };
 
+const MODEL_NAMES = { slim: 'ESRGAN Slim', medium: 'ESRGAN Medium', thick: 'ESRGAN Thick' };
+const MODEL_NOTES = {
+  slim: 'ESRGAN Slim: smallest download and fastest. Best for phones and large photos.',
+  medium: 'ESRGAN Medium: finer detail than Fast, but slower and a larger download.',
+  thick: 'ESRGAN Thick: highest quality, slowest, and needs the most memory.'
+};
+
 const state = {
-  file: null, canvas: null, alpha: false, busy: false,
-  origUrl: null, resultUrl: null, result: null, scale: 2, zoom: 1, history: [], cancel: false
+  file: null, canvas: null, alpha: false, busy: false, cancel: false,
+  origUrl: null, resultUrl: null, result: null, zoom: 1, history: [], backend: null
 };
 
 const el = {
@@ -17,15 +25,99 @@ const el = {
   pImg: $('#previewImg'), name: $('#infoName'), dims: $('#infoDims'), size: $('#infoSize'),
   warn: $('#warn'), btn: $('#enhanceBtn'), prog: $('#progress'), fill: $('#barFill'), status: $('#status'),
   result: $('#result'), stage: $('#stage'), handle: $('#handle'), before: $('#beforeImg'), after: $('#afterImg'),
-  scroller: $('#scroller'), compare: $('#compare'), zoomLabel: $('#zoomLabel'),
+  compare: $('#compare'), zoomLabel: $('#zoomLabel'), modelNote: $('#modelNote'),
   outDims: $('#outDims'), outSize: $('#outSize'), outBackend: $('#outBackend'),
   hCard: $('#historyCard'), hList: $('#historyList')
 };
 
 const getScale = () => Number(document.querySelector('input[name=scale]:checked').value);
+const getModel = () => document.querySelector('input[name=model]:checked').value;
 const getCat = () => document.querySelector('input[name=cat]:checked').value;
 
 function setError(msg) { el.err.textContent = msg || ''; show(el.err, !!msg); }
+
+/* ---------- Settings and theme ---------- */
+applyTheme();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+
+function syncControls() {
+  const st = getSettings();
+  const sc = document.querySelector(`input[name=scale][value="${st.scale}"]`);
+  if (sc) sc.checked = true;
+  const md = document.querySelector(`input[name=model][value="${st.model}"]`);
+  if (md) md.checked = true;
+  el.modelNote.textContent = MODEL_NOTES[getModel()];
+  document.querySelectorAll('[data-setting]').forEach((c) => {
+    const v = st[c.dataset.setting];
+    if (c.type === 'checkbox') c.checked = !!v;
+    else c.value = String(v);
+  });
+  $('#qualityOut').textContent = st.quality;
+}
+
+document.querySelectorAll('[data-setting]').forEach((c) => {
+  c.addEventListener('change', () => {
+    const k = c.dataset.setting;
+    let v;
+    if (c.type === 'checkbox') v = c.checked;
+    else if (c.type === 'range' || c.dataset.num) v = Number(c.value);
+    else v = c.value;
+    saveSettings({ [k]: v });
+    if (k === 'theme') applyTheme();
+    if (k === 'quality') $('#qualityOut').textContent = v;
+  });
+});
+$('#setQuality').addEventListener('input', (e) => { $('#qualityOut').textContent = e.target.value; });
+
+document.querySelectorAll('input[name=scale]').forEach((r) => r.addEventListener('change', () => {
+  saveSettings({ scale: getScale() });
+  updateWarn();
+}));
+document.querySelectorAll('input[name=model]').forEach((r) => r.addEventListener('change', () => {
+  saveSettings({ model: getModel() });
+  el.modelNote.textContent = MODEL_NOTES[getModel()];
+  updateWarn();
+}));
+
+$('#resetSettings').addEventListener('click', () => {
+  resetSettings();
+  applyTheme();
+  syncControls();
+  updateWarn();
+});
+$('#clearHistory2').addEventListener('click', () => { state.history = []; renderHistory(); });
+
+function deviceInfo() {
+  let gl = 'Unavailable';
+  try {
+    const c = document.createElement('canvas');
+    if (c.getContext('webgl2') || c.getContext('webgl')) gl = 'Available';
+  } catch { /* ignore */ }
+  const items = [
+    `WebGL: ${gl}`,
+    `Device memory: ${navigator.deviceMemory ? '~' + navigator.deviceMemory + ' GB' : 'unknown'}`,
+    `CPU threads: ${navigator.hardwareConcurrency || 'unknown'}`,
+    `AI processor in use: ${state.backend || 'not started yet'}`
+  ];
+  $('#devInfo').innerHTML = '';
+  items.forEach((t) => { const li = document.createElement('li'); li.textContent = t; $('#devInfo').appendChild(li); });
+}
+
+/* ---------- Simple page router (#about, #terms, #privacy, #settings) ---------- */
+const PAGES = ['about', 'terms', 'privacy', 'settings'];
+const TITLES = { about: 'About', terms: 'Terms & Conditions', privacy: 'Privacy Policy', settings: 'Settings' };
+function route() {
+  const h = location.hash.replace('#', '');
+  const isPage = PAGES.includes(h);
+  show($('#top'), !isPage);
+  show($('#pages'), isPage);
+  PAGES.forEach((p) => show($('#page-' + p), p === h));
+  document.title = isPage ? `${TITLES[h]} – PixelBoost AI` : 'PixelBoost AI – Make Every Pixel Count';
+  if (h === 'settings') deviceInfo();
+  if (isPage) window.scrollTo(0, 0);
+  else if (h) requestAnimationFrame(() => { const t = document.getElementById(h); if (t) t.scrollIntoView(); });
+}
+window.addEventListener('hashchange', route);
 
 /* ---------- Upload ---------- */
 el.dz.addEventListener('click', () => el.file.click());
@@ -79,9 +171,7 @@ function clearImage() {
   el.btn.disabled = true;
 }
 
-/* ---------- Options and warnings ---------- */
-document.querySelectorAll('input[name=scale]').forEach((r) => r.addEventListener('change', updateWarn));
-
+/* ---------- Warnings ---------- */
 function updateWarn() {
   if (!state.canvas) { el.btn.disabled = true; return; }
   const s = getScale();
@@ -96,6 +186,8 @@ function updateWarn() {
     el.btn.disabled = true;
   } else if (outPx > OUT_WARN_PX) {
     msg = `Large job: the result will be ${mp} MP. It is processed tile by tile and may take several minutes. Keep this tab open and the screen on.`;
+  } else if (getModel() !== 'slim' && outPx > 4e6) {
+    msg = 'The Balanced and Best models are much slower on big images. Choose Fast for a quicker result.';
   } else if (navigator.deviceMemory && navigator.deviceMemory <= 2) {
     msg = 'This device reports low memory. Close other tabs before enhancing.';
   }
@@ -108,10 +200,14 @@ function updateWarn() {
 el.btn.addEventListener('click', enhance);
 $('#cancelBtn').addEventListener('click', () => { state.cancel = true; el.status.textContent = 'Cancelling after the current tile…'; });
 
+function fmtEta(s) { return s > 90 ? `~${Math.round(s / 60)} min left` : `~${Math.max(1, Math.round(s))} s left`; }
+
 async function enhance() {
   if (state.busy || !state.canvas) return;
   const s = getScale();
   const cat = getCat();
+  const st = getSettings();
+  const model = getModel();
   const outPx = state.canvas.width * s * state.canvas.height * s;
   if (outPx > OUT_MAX_PX) return updateWarn();
   if (outPx > OUT_WARN_PX && !confirm('This is a large image. It may take several minutes and use a lot of memory. Continue?')) return;
@@ -120,6 +216,7 @@ async function enhance() {
   state.cancel = false;
   el.btn.disabled = true;
   el.btn.textContent = 'Processing…';
+  setError('');
   show(el.prog);
   el.fill.style.width = '0%';
   el.status.textContent = 'Downloading AI engine…';
@@ -128,24 +225,29 @@ async function enhance() {
 
   try {
     const { upscaleCanvas } = await import('./upscaler.js');
-    const { canvas, backend } = await upscaleCanvas(
+    const info = await upscaleCanvas(
       state.canvas, s,
+      { model, tile: st.tile, overlap: st.overlap, recover: st.recover, backend: st.backend },
       (t) => { el.status.textContent = t; },
-      (p, d, t) => { el.fill.style.width = Math.round(p * 100) + '%'; el.status.textContent = `Enhancing… ${Math.round(p * 100)}% (tile ${d}/${t})`; },
+      (p, eta) => {
+        el.fill.style.width = Math.round(p * 100) + '%';
+        el.status.textContent = `Enhancing… ${Math.round(p * 100)}%` + (eta ? ` · ${fmtEta(eta)}` : '');
+      },
       () => state.cancel
     );
-    if (state.alpha) applyAlpha(canvas, state.canvas);
-    const png = await encode(canvas, 'image/png');
-    await showResult(canvas, png, s, cat, backend);
+    state.backend = info.backend;
+    if (state.alpha) applyAlpha(info.canvas, state.canvas);
+    const png = await encode(info.canvas, 'image/png');
+    await showResult(info, png, s, cat);
     el.fill.style.width = '100%';
     el.status.textContent = 'Done.';
   } catch (e) {
     console.error(e);
     if (e && e.name === 'Cancelled') { el.status.textContent = 'Cancelled.'; return; }
-    const m = String(e && e.message || e).toLowerCase();
-    let msg = 'Processing failed. Try a smaller image or 2x.';
+    const m = String((e && e.message) || e).toLowerCase();
+    let msg = 'Processing failed. Try the Fast model, 2x, or a smaller image.';
     if (m.includes('memory') || m.includes('webgl') || m.includes('texture') || m.includes('context')) {
-      msg = 'Your device ran out of graphics memory. Close other tabs and try a smaller image or 2x.';
+      msg = 'Your device ran out of graphics memory. Close other tabs, try the Fast model, or lower the tile size in Settings.';
     } else if (m.includes('fetch') || m.includes('network') || m.includes('load')) {
       msg = 'Could not download the AI model. Check your connection and try again.';
     }
@@ -166,22 +268,23 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ---------- Result and compare ---------- */
-async function showResult(canvas, pngBlob, scale, cat, backend) {
+async function showResult(info, pngBlob, scale, cat) {
+  const canvas = info.canvas;
   if (state.resultUrl) URL.revokeObjectURL(state.resultUrl);
   state.resultUrl = URL.createObjectURL(pngBlob);
-  state.result = { canvas, scale, name: state.file.name.replace(/\.[^.]+$/, '') };
+  state.result = { canvas, scale };
   el.before.src = state.origUrl;
   el.after.src = state.resultUrl;
   el.outDims.textContent = `${canvas.width} × ${canvas.height} px`;
   el.outSize.textContent = `PNG ${fmtBytes(pngBlob.size)}`;
-  el.outBackend.textContent = `Processed with ${backend}${state.alpha ? ' · transparency resized with standard interpolation' : ''}`;
+  el.outBackend.textContent = `${MODEL_NAMES[info.model]} · ${info.backend} · ${info.tile}px tiles${state.alpha ? ' · transparency resized with standard interpolation' : ''}`;
   setZoom(1);
   setPos(50);
   show(el.result);
   el.result.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   state.history.unshift({
-    id: Date.now(), name: state.file.name, scale, cat, thumb: thumbnail(canvas),
+    name: state.file.name, scale, cat, model: MODEL_NAMES[info.model], thumb: thumbnail(canvas),
     dims: `${canvas.width}×${canvas.height}`, blob: pngBlob
   });
   state.history = state.history.slice(0, 8);
@@ -228,11 +331,12 @@ $('#fsBtn').addEventListener('click', async () => {
 });
 
 /* ---------- Downloads ---------- */
-const FORMATS = { png: ['image/png', undefined, 'png'], jpeg: ['image/jpeg', 0.95, 'jpg'], webp: ['image/webp', 0.95, 'webp'] };
+const FORMATS = { png: ['image/png', 'png'], jpeg: ['image/jpeg', 'jpg'], webp: ['image/webp', 'webp'] };
 
 document.querySelectorAll('[data-fmt]').forEach((b) => b.addEventListener('click', async () => {
   if (!state.result) return;
-  const [type, q, ext] = FORMATS[b.dataset.fmt];
+  const [type, ext] = FORMATS[b.dataset.fmt];
+  const q = b.dataset.fmt === 'png' ? undefined : getSettings().quality / 100;
   try {
     const blob = await encode(state.result.canvas, type, q);
     saveBlob(blob, `PixelBoost_${state.result.scale}x.${ext}`);
@@ -256,8 +360,6 @@ function saveBlob(blob, name) {
 /* ---------- Reset and history ---------- */
 $('#resetBtn').addEventListener('click', () => {
   if (state.busy) return;
-  document.querySelector('input[name=scale][value="2"]').checked = true;
-  document.querySelector('input[name=cat]').checked = true;
   if (state.resultUrl) URL.revokeObjectURL(state.resultUrl);
   state.resultUrl = null;
   state.result = null;
@@ -275,7 +377,7 @@ function renderHistory() {
     li.innerHTML = '<img alt=""><div><b></b><div class="muted small"></div></div><button class="btn small ghost" type="button">Download</button>';
     li.querySelector('img').src = h.thumb;
     li.querySelector('b').textContent = h.name;
-    li.querySelector('.muted').textContent = `${h.scale}x · ${h.cat} · ${h.dims} px`;
+    li.querySelector('.muted').textContent = `${h.scale}x · ${h.model} · ${h.cat} · ${h.dims} px`;
     li.querySelector('button').addEventListener('click', () => saveBlob(h.blob, `PixelBoost_${h.scale}x.png`));
     el.hList.appendChild(li);
   });
@@ -288,19 +390,19 @@ function drawScene(c, w, h, hue) {
   c.width = w; c.height = h;
   const x = c.getContext('2d');
   const g = x.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, `hsl(${hue},70%,25%)`);
-  g.addColorStop(1, `hsl(${hue + 50},80%,60%)`);
+  g.addColorStop(0, `hsl(${hue},70%,28%)`);
+  g.addColorStop(1, `hsl(${hue + 40},75%,62%)`);
   x.fillStyle = g; x.fillRect(0, 0, w, h);
-  x.fillStyle = '#ffe9a8'; x.beginPath(); x.arc(w * 0.7, h * 0.3, h * 0.12, 0, 7); x.fill();
+  x.fillStyle = '#efe8de'; x.beginPath(); x.arc(w * 0.7, h * 0.3, h * 0.12, 0, 7); x.fill();
   [[0.75, 0.25], [0.85, 0.15]].forEach(([y, a], i) => {
-    x.fillStyle = `hsla(${hue + 200},40%,${12 + i * 6}%,1)`;
+    x.fillStyle = `hsl(${hue + 200},40%,${14 + i * 7}%)`;
     x.beginPath(); x.moveTo(0, h);
     for (let t = 0; t <= 1.001; t += 0.05) x.lineTo(t * w, h * (y - a * Math.sin(t * 5 + i * 2) * 0.4));
     x.lineTo(w, h); x.fill();
   });
 }
 const gal = $('#galGrid');
-[210, 280, 160].forEach((hue) => {
+[210, 352, 28].forEach((hue) => {
   const d = document.createElement('div');
   d.className = 'gcard';
   d.innerHTML = '<canvas class="lo"></canvas><canvas class="hi"></canvas><span class="tag tl">Low-res</span><span class="tag tr">High-res</span>';
@@ -312,3 +414,7 @@ const gal = $('#galGrid');
     obs.disconnect();
   }).observe(d);
 });
+
+/* ---------- Start ---------- */
+syncControls();
+route();

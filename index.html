@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#0b1020" />
+<meta name="description" content="PixelBoost AI upscales images 2x or 4x with a neural network that runs entirely in your browser." />
+<title>PixelBoost AI – Make Every Pixel Count</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f8cff'/%3E%3Cpath d='M9 22V10h7a4 4 0 010 8h-4' stroke='white' stroke-width='3' fill='none'/%3E%3C/svg%3E" />
+<script type="module" src="/src/main.js"></script>
+</head>
+<body>
+<header class="nav">
+  <a class="logo" href="#top"><span class="logo-mark">P</span>PixelBoost <b>AI</b></a>
+  <nav>
+    <a href="#workspace">Upscale</a>
+    <a href="#gallery">Examples</a>
+    <a href="#features">Features</a>
+    <a href="#how">How it works</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+</header>
+
+<main id="top">
+<section class="hero">
+  <h1>Make Every Pixel <span class="grad">Count.</span></h1>
+  <p>Transform low-resolution images into sharper, higher-resolution visuals with AI.</p>
+  <p class="hero-note">Runs in your browser. Your image never leaves your device.</p>
+</section>
+
+<section id="workspace" class="card workspace">
+  <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Choose an image">
+    <div class="dz-icon">⬆</div>
+    <strong>Tap to choose an image</strong>
+    <span>or drag and drop · JPG, PNG, WEBP · up to 25 MB</span>
+  </div>
+  <input id="file" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+  <p id="error" class="msg error" role="alert" hidden></p>
+
+  <div id="preview" class="preview" hidden>
+    <img id="previewImg" alt="Uploaded image preview" />
+    <div class="preview-info">
+      <div><span id="infoName"></span></div>
+      <div class="muted"><span id="infoDims"></span> · <span id="infoSize"></span></div>
+      <div class="row">
+        <button class="btn ghost" id="replaceBtn" type="button">Replace</button>
+        <button class="btn ghost" id="removeBtn" type="button">Remove</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="opts">
+    <fieldset>
+      <legend>Upscale factor</legend>
+      <div class="seg">
+        <label><input type="radio" name="scale" value="2" checked /><span>2x</span></label>
+        <label><input type="radio" name="scale" value="4" /><span>4x</span></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Image category</legend>
+      <div class="chips">
+        <label><input type="radio" name="cat" value="General Photo" checked /><span>General Photo</span></label>
+        <label><input type="radio" name="cat" value="Portrait" /><span>Portrait</span></label>
+        <label><input type="radio" name="cat" value="Anime / Cartoon" /><span>Anime / Cartoon</span></label>
+        <label><input type="radio" name="cat" value="Digital Artwork" /><span>Digital Artwork</span></label>
+        <label><input type="radio" name="cat" value="Product Photography" /><span>Product Photography</span></label>
+      </div>
+      <p class="muted small">Category is a label for your history only. The same ESRGAN Slim model processes every image; there are no separate per-category models.</p>
+    </fieldset>
+  </div>
+
+  <p id="warn" class="msg warn" hidden></p>
+  <button id="enhanceBtn" class="btn primary big" type="button" disabled>Enhance Image</button>
+
+  <div id="progress" class="progress" hidden>
+    <div class="bar"><div id="barFill"></div></div>
+    <p id="status" class="muted small" aria-live="polite"></p>
+  </div>
+  <p class="muted small">AI-generated detail is an estimate. It can look convincing but is not the true original detail.</p>
+</section>
+
+<section id="result" class="card" hidden>
+  <h2>Result</h2>
+  <div id="compare" class="compare">
+    <div class="toolbar">
+      <button class="btn small ghost" id="zoomOut" type="button" aria-label="Zoom out">−</button>
+      <span id="zoomLabel" class="muted small">100%</span>
+      <button class="btn small ghost" id="zoomIn" type="button" aria-label="Zoom in">+</button>
+      <button class="btn small ghost" id="fsBtn" type="button">Fullscreen</button>
+    </div>
+    <div class="scroller" id="scroller">
+      <div class="stage" id="stage">
+        <img id="beforeImg" alt="Original" draggable="false" />
+        <div class="after"><img id="afterImg" alt="Enhanced" draggable="false" /></div>
+        <span class="tag tl">Before</span><span class="tag tr">After</span>
+        <div class="handle" id="handle" tabindex="0" role="slider" aria-label="Comparison divider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><i></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats muted">
+    <span id="outDims"></span> · <span id="outSize"></span> · <span id="outBackend"></span>
+  </div>
+  <div class="row dl">
+    <button class="btn primary" data-fmt="png" type="button">Download PNG</button>
+    <button class="btn" data-fmt="jpeg" type="button">Download JPEG</button>
+    <button class="btn" data-fmt="webp" type="button">Download WEBP</button>
+  </div>
+  <div class="row">
+    <button class="btn ghost" id="resetBtn" type="button">Reset</button>
+    <button class="btn ghost" id="anotherBtn" type="button">Upload another image</button>
+  </div>
+</section>
+
+<section id="historyCard" class="card" hidden>
+  <div class="row between"><h2>Session history</h2><button class="btn small ghost" id="clearHistory" type="button">Clear history</button></div>
+  <ul id="historyList" class="history"></ul>
+  <p class="muted small">Kept in memory for this visit only. Closing the tab erases it.</p>
+</section>
+
+<section id="gallery" class="card">
+  <h2>Examples</h2>
+  <p class="muted">Illustrations of low vs. high resolution, drawn in code. These are not outputs of the AI model; try your own image above to see real results.</p>
+  <div class="gal" id="galGrid"></div>
+</section>
+
+<section id="features" class="card">
+  <h2>Features</h2>
+  <div class="grid3">
+    <div><h3>Real neural upscaling</h3><p class="muted">ESRGAN Slim via UpscalerJS and TensorFlow.js. No plain stretching.</p></div>
+    <div><h3>100% private</h3><p class="muted">Images are processed on your device. No uploads, accounts or tracking.</p></div>
+    <div><h3>2x and 4x</h3><p class="muted">Native 2x and 4x model variants, with memory safety checks.</p></div>
+    <div><h3>Compare instantly</h3><p class="muted">Drag the divider, zoom in and go fullscreen.</p></div>
+    <div><h3>PNG, JPEG, WEBP</h3><p class="muted">Download the exact processed result in your preferred format.</p></div>
+    <div><h3>Mobile-first</h3><p class="muted">Built for phones, with large touch targets.</p></div>
+  </div>
+</section>
+
+<section id="how" class="card">
+  <h2>How it works</h2>
+  <ol class="steps">
+    <li><b>Choose</b> an image, a 2x or 4x factor and a category.</li>
+    <li><b>Enhance.</b> The AI model downloads once from a public CDN, then your browser processes the image in small patches.</li>
+    <li><b>Compare and download</b> your result.</li>
+  </ol>
+  <h3>Privacy</h3>
+  <p class="muted">The model files may be downloaded from a public CDN (jsDelivr). Your image is never uploaded anywhere. There is no analytics and no registration.</p>
+</section>
+
+<section id="faq" class="card">
+  <h2>FAQ</h2>
+  <details><summary>Does the AI recover the real original detail?</summary><p class="muted">No. The model predicts plausible detail from patterns it learned. Results are estimates.</p></details>
+  <details><summary>Why did it say my image is too large?</summary><p class="muted">Output is limited to 16 megapixels to avoid crashing your browser. Try a smaller image or 2x.</p></details>
+  <details><summary>Why is processing slow?</summary><p class="muted">Your device does the work. Phones without WebGL fall back to the CPU, which is much slower.</p></details>
+  <details><summary>Is transparency kept?</summary><p class="muted">Yes for PNG/WEBP. The model processes color only, so transparency is resized with standard smooth interpolation and re-applied.</p></details>
+  <details><summary>Can I use it offline?</summary><p class="muted">Not at first. The model must download once from a public CDN.</p></details>
+</section>
+</main>
+
+<footer class="footer">
+  <div><span class="logo-mark">P</span> PixelBoost AI</div>
+  <p class="muted small">Make Every Pixel Count. Images are processed locally in your browser.</p>
+</footer>
+</body>
+</html>

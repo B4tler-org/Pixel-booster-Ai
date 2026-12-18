@@ -1,7 +1,7 @@
 {
   "name": "pixelboost-ai",
   "private": true,
-  "version": "3.0.0",
+  "version": "4.0.0",
   "type": "module",
   "scripts": {
     "build": "vite build"
@@ -10,6 +10,7 @@
     "@fontsource-variable/inter": "latest",
     "@fontsource-variable/outfit": "latest",
     "@tensorflow/tfjs": "~4.11.0",
+    "@tensorflow/tfjs-backend-webgpu": "4.11.0",
     "@upscalerjs/esrgan-medium": "latest",
     "@upscalerjs/esrgan-slim": "latest",
     "@upscalerjs/esrgan-thick": "latest",

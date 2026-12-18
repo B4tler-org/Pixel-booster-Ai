@@ -82,7 +82,7 @@
       <p id="error" class="msg error" role="alert" hidden></p>
 
       <div id="preview" class="preview" hidden>
-        <img id="previewImg" alt="Uploaded image preview" />
+        <img id="previewImg" alt="Uploaded image preview" decoding="async" />
         <div class="preview-info">
           <div class="fname"><span id="infoName"></span></div>
           <div class="muted"><span id="infoDims"></span> · <span id="infoSize"></span></div>
@@ -147,8 +147,8 @@
     </div>
     <div class="scroller" id="scroller">
       <div class="stage" id="stage">
-        <img id="beforeImg" alt="Original" draggable="false" />
-        <div class="after"><img id="afterImg" alt="Enhanced" draggable="false" /></div>
+        <img id="beforeImg" alt="Original" draggable="false" decoding="async" />
+        <div class="after"><img id="afterImg" alt="Enhanced" draggable="false" decoding="async" /></div>
         <span class="tag tl">Before</span><span class="tag tr">After</span>
         <div class="handle" id="handle" tabindex="0" role="slider" aria-label="Comparison divider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><i></i></div>
       </div>
@@ -210,9 +210,9 @@
   <details><summary>Which AI model should I pick?</summary><p class="muted">Fast (ESRGAN Slim) suits phones and big photos. Balanced (Medium) and Best (Thick) can give finer detail but are slower, download larger files and need more memory.</p></details>
   <details><summary>Can it handle large photos?</summary><p class="muted">Yes, up to a 50 megapixel result. Photos are processed in tiles, and if your device runs low on memory the app retries with smaller tiles. Big jobs can take several minutes.</p></details>
   <details><summary>Why is processing slow?</summary><p class="muted">Your device does the work. Phones without WebGL fall back to the CPU, which is much slower.</p></details>
-  <details><summary>The page froze while processing. What can I do?</summary><p class="muted">By default the AI runs in a background thread so the page stays smooth. If your browser can’t do that, it falls back to the main thread with short pauses. You can also pick the Fast model or a smaller tile size in Settings.</p></details>
+  <details><summary>The page froze while processing. What can I do?</summary><p class="muted">The AI uses your phone’s graphics chip, which also draws the page. In Smooth mode (the default) it works in short bursts and measures how responsive the page is, resting longer when it lags. This makes big jobs take longer. You can also pick the Fast model or a smaller tile size in Settings.</p></details>
   <details><summary>Is transparency kept?</summary><p class="muted">Yes for PNG/WEBP. The model processes color only, so transparency is resized with standard smooth interpolation and re-applied.</p></details>
-  <details><summary>Can I use it offline?</summary><p class="muted">Not at first. The model must download once from a public CDN.</p></details>
+  <details><summary>Do I have to download the AI model every time?</summary><p class="muted">No. The model files are downloaded once from a public CDN and your browser keeps a copy, so later visits start faster. The page itself still needs an internet connection. You can delete the saved models in Settings.</p></details>
 </section>
 </main>
 
@@ -235,7 +235,7 @@
   </ul>
   <h2>Built with</h2>
   <ul>
-    <li>TensorFlow.js and UpscalerJS</li>
+    <li>TensorFlow.js (WebGPU and WebGL) and UpscalerJS</li>
     <li>ESRGAN Slim, Medium and Thick models</li>
     <li>Vite, hosted on Vercel</li>
   </ul>
@@ -254,7 +254,7 @@
     <li><b>WebGL.</b> Your browser’s way of using the graphics chip. It makes AI processing much faster.</li>
     <li><b>Background thread (worker).</b> A separate browser process that does the heavy work so the page doesn’t freeze.</li>
   </ul>
-  <p class="muted small">Version 3.0</p>
+  <p class="muted small">Version 4.0</p>
 </article>
 
 <article class="card prose" id="page-terms" hidden>
@@ -298,11 +298,11 @@
   <h2>Your images</h2>
   <p>Images you select are read and processed locally in your browser. They are never uploaded to us or to any third-party API. Results exist only in your browser’s memory until you download them or close the tab.</p>
   <h2>Data saved on your device</h2>
-  <p>The Service saves your preferences (such as theme, chosen model, engine options and the fact that you accepted the Terms) in your browser’s local storage so they persist between visits. This data never leaves your device. You can erase it with “Reset all settings” on the Settings page or by clearing your browser data. Session history is kept in memory only and disappears when you close the tab or choose “Clear history”.</p>
+  <p>The Service saves your preferences (such as theme, chosen model, engine options and the fact that you accepted the Terms) in your browser’s local storage so they persist between visits. This data never leaves your device. Your browser may also keep a cached copy of the AI model files so they only download once. You can erase it with “Reset all settings” on the Settings page or by clearing your browser data. Session history is kept in memory only and disappears when you close the tab or choose “Clear history”.</p>
   <h2>Third parties that see ordinary web requests</h2>
   <ul>
     <li><b>Hosting (Vercel).</b> Our host serves the website files and may keep standard server logs, such as IP address, requested address and time, under its own privacy policy.</li>
-    <li><b>Public CDN (jsDelivr).</b> The first time you press Enhance, the AI model files are downloaded from a public CDN. Like any website request, this reveals your IP address and browser details to the CDN, but never your images.</li>
+    <li><b>Public CDN (jsDelivr).</b> The first time you choose an image or press Enhance, the Fast AI model files are downloaded from a public CDN, and your browser may keep a copy in its cache so repeat visits start faster (you can delete it in Settings). Like any website request, this reveals your IP address and browser details to the CDN, but never your images.</li>
   </ul>
   <h2>What we do not do</h2>
   <ul>
@@ -335,10 +335,19 @@
 
   <h2>AI engine</h2>
   <div class="setting">
-    <label for="setBackend">Processor<small>Use “CPU only” if WebGL crashes. It is much slower.</small></label>
+    <label for="setBackend">Processor<small>Automatic tries WebGPU, then WebGL. Pick “WebGL only” if WebGPU gives odd results, or “CPU only” as a last resort (much slower).</small></label>
     <select id="setBackend" data-setting="backend">
-      <option value="auto">Automatic (WebGL)</option>
+      <option value="auto">Automatic (WebGPU → WebGL)</option>
+      <option value="webgl">WebGL only</option>
       <option value="cpu">CPU only</option>
+    </select>
+  </div>
+  <div class="setting">
+    <label for="setPerf">Performance mode<small>Smooth keeps your phone responsive by working in short bursts. Fast is quickest but can make the page lag.</small></label>
+    <select id="setPerf" data-setting="performance">
+      <option value="smooth">Smooth (recommended)</option>
+      <option value="balanced">Balanced</option>
+      <option value="fast">Fast (may lag)</option>
     </select>
   </div>
   <div class="setting">
@@ -381,6 +390,7 @@
   <h2>Your data</h2>
   <div class="row">
     <button class="btn" id="clearHistory2" type="button">Clear session history</button>
+    <button class="btn ghost" id="clearModels" type="button">Clear downloaded AI models</button>
     <button class="btn ghost" id="resetSettings" type="button">Reset all settings</button>
     <button class="btn ghost" id="withdraw" type="button">Withdraw acceptance of Terms</button>
   </div>

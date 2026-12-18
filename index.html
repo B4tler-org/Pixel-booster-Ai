@@ -1,31 +1,37 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="theme-color" content="#0b1020" />
-<meta name="description" content="PixelBoost AI upscales images 2x or 4x with a neural network that runs entirely in your browser." />
+<meta name="theme-color" content="#EFE8DE" />
+<meta name="description" content="PixelBoost AI upscales images 2x or 4x with neural networks that run entirely in your browser. No uploads." />
 <title>PixelBoost AI – Make Every Pixel Count</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f8cff'/%3E%3Cpath d='M9 22V10h7a4 4 0 010 8h-4' stroke='white' stroke-width='3' fill='none'/%3E%3C/svg%3E" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231664B0'/%3E%3Cpath d='M9 22V10h7a4 4 0 010 8h-4' stroke='white' stroke-width='3' fill='none'/%3E%3Ccircle cx='24' cy='24' r='4' fill='%23D21624'/%3E%3C/svg%3E" />
+<script>try{var s=JSON.parse(localStorage.getItem('pbai.settings.v1')||'{}'),t=s.theme||'auto';document.documentElement.dataset.theme=(t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))?'dark':'light'}catch(e){}</script>
 <script type="module" src="/src/main.js"></script>
 </head>
 <body>
-<header class="nav">
-  <a class="logo" href="#top"><span class="logo-mark">P</span>PixelBoost <b>AI</b></a>
-  <nav>
-    <a href="#workspace">Upscale</a>
-    <a href="#gallery">Examples</a>
-    <a href="#features">Features</a>
-    <a href="#how">How it works</a>
-    <a href="#faq">FAQ</a>
-  </nav>
+<header class="topbar">
+  <div class="nav">
+    <a class="logo" href="#top"><span class="logo-mark">P</span>PixelBoost <b>AI</b></a>
+    <nav aria-label="Primary">
+      <a href="#workspace">Upscale</a>
+      <a href="#gallery">Examples</a>
+      <a href="#features">Features</a>
+      <a href="#faq">FAQ</a>
+      <a href="#about">About</a>
+      <a href="#settings" class="gear">⚙ Settings</a>
+    </nav>
+  </div>
 </header>
 
-<main id="top">
+<main id="top" class="view">
 <section class="hero">
-  <h1>Make Every Pixel <span class="grad">Count.</span></h1>
+  <div class="arch" aria-hidden="true"></div>
+  <p class="eyebrow">Private · In-browser · No sign-up</p>
+  <h1>Make Every Pixel <span class="accent">Count.</span></h1>
   <p>Transform low-resolution images into sharper, higher-resolution visuals with AI.</p>
-  <p class="hero-note">Runs in your browser. Your image never leaves your device.</p>
+  <p class="hero-note">Your image never leaves your device.</p>
 </section>
 
 <section id="workspace" class="card workspace">
@@ -40,7 +46,7 @@
   <div id="preview" class="preview" hidden>
     <img id="previewImg" alt="Uploaded image preview" />
     <div class="preview-info">
-      <div><span id="infoName"></span></div>
+      <div class="fname"><span id="infoName"></span></div>
       <div class="muted"><span id="infoDims"></span> · <span id="infoSize"></span></div>
       <div class="row">
         <button class="btn ghost" id="replaceBtn" type="button">Replace</button>
@@ -58,6 +64,15 @@
       </div>
     </fieldset>
     <fieldset>
+      <legend>AI model</legend>
+      <div class="seg">
+        <label><input type="radio" name="model" value="slim" checked /><span>Fast</span></label>
+        <label><input type="radio" name="model" value="medium" /><span>Balanced</span></label>
+        <label><input type="radio" name="model" value="thick" /><span>Best</span></label>
+      </div>
+      <p id="modelNote" class="muted small"></p>
+    </fieldset>
+    <fieldset>
       <legend>Image category</legend>
       <div class="chips">
         <label><input type="radio" name="cat" value="General Photo" checked /><span>General Photo</span></label>
@@ -66,7 +81,7 @@
         <label><input type="radio" name="cat" value="Digital Artwork" /><span>Digital Artwork</span></label>
         <label><input type="radio" name="cat" value="Product Photography" /><span>Product Photography</span></label>
       </div>
-      <p class="muted small">Category is a label for your history only. The same ESRGAN Slim model processes every image; there are no separate per-category models.</p>
+      <p class="muted small">Category is a label for your history only. The category does not change which model runs; the model is chosen above.</p>
     </fieldset>
   </div>
 
@@ -101,12 +116,13 @@
   </div>
 
   <div class="stats muted">
-    <span id="outDims"></span> · <span id="outSize"></span> · <span id="outBackend"></span>
+    <span id="outDims"></span> · <span id="outSize"></span><br />
+    <span id="outBackend" class="small"></span>
   </div>
   <div class="row dl">
-    <button class="btn primary" data-fmt="png" type="button">Download PNG</button>
-    <button class="btn" data-fmt="jpeg" type="button">Download JPEG</button>
-    <button class="btn" data-fmt="webp" type="button">Download WEBP</button>
+    <button class="btn accent" data-fmt="png" type="button">Download PNG</button>
+    <button class="btn primary" data-fmt="jpeg" type="button">Download JPEG</button>
+    <button class="btn primary" data-fmt="webp" type="button">Download WEBP</button>
   </div>
   <div class="row">
     <button class="btn ghost" id="resetBtn" type="button">Reset</button>
@@ -129,39 +145,199 @@
 <section id="features" class="card">
   <h2>Features</h2>
   <div class="grid3">
-    <div><h3>Real neural upscaling</h3><p class="muted">ESRGAN Slim via UpscalerJS and TensorFlow.js. No plain stretching.</p></div>
-    <div><h3>100% private</h3><p class="muted">Images are processed on your device. No uploads, accounts or tracking.</p></div>
-    <div><h3>2x and 4x</h3><p class="muted">Native 2x and 4x model variants, with memory safety checks.</p></div>
-    <div><h3>Compare instantly</h3><p class="muted">Drag the divider, zoom in and go fullscreen.</p></div>
-    <div><h3>PNG, JPEG, WEBP</h3><p class="muted">Download the exact processed result in your preferred format.</p></div>
-    <div><h3>Mobile-first</h3><p class="muted">Built for phones, with large touch targets.</p></div>
+    <div class="feat"><h3>Real neural upscaling</h3><p class="muted">ESRGAN models via UpscalerJS and TensorFlow.js. No plain stretching.</p></div>
+    <div class="feat"><h3>Three AI models</h3><p class="muted">Fast, Balanced and Best, so you choose speed or quality.</p></div>
+    <div class="feat"><h3>Heavy photos welcome</h3><p class="muted">Tile-by-tile processing with automatic low-memory recovery.</p></div>
+    <div class="feat"><h3>100% private</h3><p class="muted">Images are processed on your device. No uploads, accounts or tracking.</p></div>
+    <div class="feat"><h3>Compare instantly</h3><p class="muted">Drag the divider, zoom in and go fullscreen.</p></div>
+    <div class="feat"><h3>PNG, JPEG, WEBP</h3><p class="muted">Download the exact processed result in your preferred format.</p></div>
   </div>
 </section>
 
 <section id="how" class="card">
   <h2>How it works</h2>
   <ol class="steps">
-    <li><b>Choose</b> an image, a 2x or 4x factor and a category.</li>
-    <li><b>Enhance.</b> The AI model downloads once from a public CDN, then your browser processes the image in small patches.</li>
+    <li><b>Choose</b> an image, a 2x or 4x factor and an AI model.</li>
+    <li><b>Enhance.</b> The model downloads once from a public CDN, then your browser processes the image in small tiles.</li>
     <li><b>Compare and download</b> your result.</li>
   </ol>
-  <h3>Privacy</h3>
-  <p class="muted">The model files may be downloaded from a public CDN (jsDelivr). Your image is never uploaded anywhere. There is no analytics and no registration.</p>
+  <p class="muted">The model files may be downloaded from a public CDN (jsDelivr). Your image is never uploaded anywhere.</p>
 </section>
 
 <section id="faq" class="card">
   <h2>FAQ</h2>
   <details><summary>Does the AI recover the real original detail?</summary><p class="muted">No. The model predicts plausible detail from patterns it learned. Results are estimates.</p></details>
-  <details><summary>Why did it say my image is too large?</summary><p class="muted">Output is limited to 50 megapixels to avoid crashing your browser. Large photos are processed tile by tile, so they work but take longer. Try 2x or a smaller image.</p></details>
+  <details><summary>Which AI model should I pick?</summary><p class="muted">Fast (ESRGAN Slim) suits phones and big photos. Balanced (Medium) and Best (Thick) can give finer detail but are slower, download larger files and need more memory.</p></details>
+  <details><summary>Can it handle large photos?</summary><p class="muted">Yes, up to a 50 megapixel result. Photos are processed in tiles, and if your device runs low on memory the app retries with smaller tiles. Big jobs can take several minutes.</p></details>
   <details><summary>Why is processing slow?</summary><p class="muted">Your device does the work. Phones without WebGL fall back to the CPU, which is much slower.</p></details>
   <details><summary>Is transparency kept?</summary><p class="muted">Yes for PNG/WEBP. The model processes color only, so transparency is resized with standard smooth interpolation and re-applied.</p></details>
   <details><summary>Can I use it offline?</summary><p class="muted">Not at first. The model must download once from a public CDN.</p></details>
 </section>
 </main>
 
+<main id="pages" class="view" hidden>
+
+<article class="card prose" id="page-about" hidden>
+  <a class="back" href="#workspace">← Back to upscaler</a>
+  <h1>About PixelBoost AI</h1>
+  <p>PixelBoost AI is a free image upscaler that runs entirely inside your browser. It uses real neural-network super-resolution (ESRGAN) to turn small images into larger, sharper ones, without sending your pictures to a server.</p>
+  <h2>How it works</h2>
+  <ul>
+    <li>Your image is cut into small tiles and each tile is enlarged by an ESRGAN model running on TensorFlow.js, using your device’s graphics chip (WebGL) when available.</li>
+    <li>The tiles are stitched back together with a small overlap to avoid visible seams.</li>
+    <li>If your device runs low on memory, the engine automatically splits tiles into smaller pieces and tries again.</li>
+  </ul>
+  <h2>What it can and can’t do</h2>
+  <ul>
+    <li>It adds plausible detail. It cannot recover the exact original detail, and results can contain artefacts.</li>
+    <li>Very large photos are supported up to a 50 megapixel result, but may take several minutes on a phone.</li>
+  </ul>
+  <h2>Built with</h2>
+  <ul>
+    <li>TensorFlow.js and UpscalerJS</li>
+    <li>ESRGAN Slim, Medium and Thick models</li>
+    <li>Vite, hosted on Vercel</li>
+  </ul>
+  <h2>Our palette</h2>
+  <div class="palette">
+    <div style="background:#1664B0;color:#fff"><b>Aegean Sky</b><span>#1664B0</span></div>
+    <div style="background:#EFE8DE;color:#D21624"><b>Sandy Linen</b><span>#EFE8DE</span></div>
+    <div style="background:#D21624;color:#fff"><b>Scarlet Bikini</b><span>#D21624</span></div>
+  </div>
+  <p class="muted small">Version 2.0</p>
+</article>
+
+<article class="card prose" id="page-terms" hidden>
+  <a class="back" href="#workspace">← Back to upscaler</a>
+  <h1>Terms &amp; Conditions</h1>
+  <p class="muted small">Last updated: December 18, 2026</p>
+  <h2>1. Acceptance</h2>
+  <p>By using PixelBoost AI (the “Service”) you agree to these Terms. If you do not agree, please do not use the Service.</p>
+  <h2>2. What the Service does</h2>
+  <p>The Service enlarges images using AI models that run in your web browser. Your images are processed on your own device.</p>
+  <h2>3. Your content</h2>
+  <p>You keep all rights to your images. You confirm that you have the right to process any image you choose. We do not receive, store, view or review your images.</p>
+  <h2>4. Acceptable use</h2>
+  <ul>
+    <li>Do not use the Service for anything unlawful, or with images you have no right to use.</li>
+    <li>Do not try to disrupt, overload or reverse-engineer the Service in a way that harms others.</li>
+    <li>Do not present AI-enhanced images as unaltered originals where authenticity matters, for example as evidence, in journalism, or for identification.</li>
+  </ul>
+  <h2>5. AI results are estimates</h2>
+  <p>Upscaling invents plausible detail; it does not recover the true original. Results may contain errors or artefacts and must not be relied on for medical, legal, forensic, safety or other critical purposes.</p>
+  <h2>6. Device limits and availability</h2>
+  <p>Processing depends on your device, browser and memory. Large images may be slow or may fail, and a browser may close a tab that uses too much memory. Save your work before processing. The Service may change, be interrupted or be discontinued at any time.</p>
+  <h2>7. Third-party components</h2>
+  <p>The Service uses open-source and third-party components, including TensorFlow.js, UpscalerJS, ESRGAN models, a public CDN (jsDelivr) and a hosting provider (Vercel). They are subject to their own licences and terms.</p>
+  <h2>8. No warranty</h2>
+  <p>The Service is provided “as is” and “as available”, without warranties of any kind, express or implied, including fitness for a particular purpose and non-infringement.</p>
+  <h2>9. Limitation of liability</h2>
+  <p>To the maximum extent permitted by law, the operator of the Service is not liable for any indirect, incidental or consequential damages, or for loss of data or images, arising from your use of the Service.</p>
+  <h2>10. Changes</h2>
+  <p>We may update these Terms. Continued use of the Service after a change means you accept the updated Terms.</p>
+  <h2>11. Contact</h2>
+  <p><span class="placeholder">[Add your contact email here]</span></p>
+</article>
+
+<article class="card prose" id="page-privacy" hidden>
+  <a class="back" href="#workspace">← Back to upscaler</a>
+  <h1>Privacy Policy</h1>
+  <p class="muted small">Last updated: December 18, 2026</p>
+  <h2>In short</h2>
+  <p>Your images stay on your device. We have no accounts, no cookies, no advertising and no analytics.</p>
+  <h2>Your images</h2>
+  <p>Images you select are read and processed locally in your browser. They are never uploaded to us or to any third-party API. Results exist only in your browser’s memory until you download them or close the tab.</p>
+  <h2>Data saved on your device</h2>
+  <p>The Service saves your preferences (such as theme, chosen model and engine options) in your browser’s local storage so they persist between visits. This data never leaves your device. You can erase it with “Reset all settings” on the Settings page or by clearing your browser data. Session history is kept in memory only and disappears when you close the tab or choose “Clear history”.</p>
+  <h2>Third parties that see ordinary web requests</h2>
+  <ul>
+    <li><b>Hosting (Vercel).</b> Our host serves the website files and may keep standard server logs, such as IP address, requested address and time, under its own privacy policy.</li>
+    <li><b>Public CDN (jsDelivr).</b> The first time you press Enhance, the AI model files are downloaded from a public CDN. Like any website request, this reveals your IP address and browser details to the CDN, but never your images.</li>
+  </ul>
+  <h2>What we do not do</h2>
+  <ul>
+    <li>We do not sell or share personal data.</li>
+    <li>We do not use tracking, profiling or advertising.</li>
+    <li>We do not require registration.</li>
+  </ul>
+  <h2>Children</h2>
+  <p>The Service is not directed to children under 13 and we do not knowingly collect personal data from anyone.</p>
+  <h2>Changes</h2>
+  <p>We may update this policy and will change the date above when we do.</p>
+  <h2>Contact</h2>
+  <p><span class="placeholder">[Add your contact email here]</span></p>
+</article>
+
+<article class="card prose" id="page-settings" hidden>
+  <a class="back" href="#workspace">← Back to upscaler</a>
+  <h1>Settings</h1>
+  <p class="muted">Saved only in this browser. Nothing is sent anywhere. Your last-used scale and AI model are remembered automatically.</p>
+
+  <h2>Appearance</h2>
+  <div class="setting">
+    <label for="setTheme">Theme</label>
+    <select id="setTheme" data-setting="theme">
+      <option value="auto">Match device</option>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+    </select>
+  </div>
+
+  <h2>AI engine</h2>
+  <div class="setting">
+    <label for="setBackend">Processor<small>Use “CPU only” if WebGL crashes. It is much slower.</small></label>
+    <select id="setBackend" data-setting="backend">
+      <option value="auto">Automatic (WebGL)</option>
+      <option value="cpu">CPU only</option>
+    </select>
+  </div>
+  <div class="setting">
+    <label for="setTile">Tile size<small>Smaller tiles use less memory but take longer.</small></label>
+    <select id="setTile" data-setting="tile">
+      <option value="auto">Automatic</option>
+      <option value="128">128 px</option>
+      <option value="192">192 px</option>
+      <option value="256">256 px</option>
+      <option value="384">384 px</option>
+    </select>
+  </div>
+  <div class="setting">
+    <label for="setOverlap">Tile overlap<small>More overlap hides seams better.</small></label>
+    <select id="setOverlap" data-setting="overlap" data-num="1">
+      <option value="8">8 px</option>
+      <option value="16">16 px</option>
+      <option value="24">24 px</option>
+      <option value="32">32 px</option>
+    </select>
+  </div>
+  <div class="setting">
+    <label for="setRecover">Auto-recover from low memory<small>Splits a tile into smaller pieces and retries.</small></label>
+    <input id="setRecover" type="checkbox" data-setting="recover" />
+  </div>
+
+  <h2>Output</h2>
+  <div class="setting">
+    <label for="setQuality">JPEG / WEBP quality: <b id="qualityOut">92</b><small>PNG is always lossless.</small></label>
+    <input id="setQuality" type="range" min="60" max="100" step="1" data-setting="quality" />
+  </div>
+
+  <h2>Your data</h2>
+  <div class="row">
+    <button class="btn" id="clearHistory2" type="button">Clear session history</button>
+    <button class="btn ghost" id="resetSettings" type="button">Reset all settings</button>
+  </div>
+
+  <h2>This device</h2>
+  <ul id="devInfo" class="muted"></ul>
+</article>
+
+</main>
+
 <footer class="footer">
-  <div><span class="logo-mark">P</span> PixelBoost AI</div>
+  <div class="logo center"><span class="logo-mark">P</span>PixelBoost <b>AI</b></div>
   <p class="muted small">Make Every Pixel Count. Images are processed locally in your browser.</p>
+  <p class="flinks"><a href="#about">About</a><a href="#terms">Terms</a><a href="#privacy">Privacy</a><a href="#settings">Settings</a></p>
+  <p class="muted small">© 2026 PixelBoost AI</p>
 </footer>
 </body>
 </html>

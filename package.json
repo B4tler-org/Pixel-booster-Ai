@@ -1,14 +1,16 @@
 {
   "name": "pixelboost-ai",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "build": "vite build"
   },
   "dependencies": {
     "@tensorflow/tfjs": "~4.11.0",
+    "@upscalerjs/esrgan-medium": "latest",
     "@upscalerjs/esrgan-slim": "latest",
+    "@upscalerjs/esrgan-thick": "latest",
     "upscaler": "latest"
   },
   "devDependencies": {

@@ -96,6 +96,7 @@ function deviceInfo() {
     if (c.getContext('webgl2') || c.getContext('webgl')) gl = 'Available';
   } catch { /* ignore */ }
   const items = [
+    `WebGPU: ${navigator.gpu ? 'Available' : 'Unavailable'}`,
     `WebGL: ${gl}`,
     `Device memory: ${navigator.deviceMemory ? '~' + navigator.deviceMemory + ' GB' : 'unknown'}`,
     `CPU threads: ${navigator.hardwareConcurrency || 'unknown'}`,
@@ -109,7 +110,7 @@ function deviceInfo() {
 /* ---------- Simple page router (#about, #terms, #privacy, #settings) ---------- */
 const PAGES = ['about', 'terms', 'privacy', 'settings'];
 const TITLES = { about: 'About', terms: 'Terms & Conditions', privacy: 'Privacy Policy', settings: 'Settings' };
-function route() {
+function routeNow() {
   const h = location.hash.replace('#', '');
   const isPage = PAGES.includes(h);
   show($('#top'), !isPage);
@@ -121,6 +122,14 @@ function route() {
   updateConsent();
   if (isPage) window.scrollTo(0, 0);
   else if (h) requestAnimationFrame(() => { const t = document.getElementById(h); if (t) t.scrollIntoView(); });
+}
+let lastIsPage = false;
+function route() {
+  const isPage = PAGES.includes(location.hash.replace('#', ''));
+  const animate = isPage !== lastIsPage && document.startViewTransition && !state.busy
+    && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  lastIsPage = isPage;
+  if (animate) document.startViewTransition(routeNow); else routeNow();
 }
 window.addEventListener('hashchange', route);
 
@@ -155,6 +164,7 @@ async function handleFile(file) {
     show(el.preview);
     show(el.dz, false);
     updateWarn();
+    warmEngine();
   } catch (e) {
     console.error(e);
     setError('Could not read this image. It may be corrupted or too large for your browser.');
@@ -203,6 +213,16 @@ function updateWarn() {
 }
 
 /* ---------- Enhance ---------- */
+function warmEngine() {
+  const st = getSettings();
+  if (getModel() !== 'slim' || state.busy || (navigator.connection && navigator.connection.saveData)) return;
+  const go = () => import('./upscaler.js')
+    .then((m) => m.prepareEngine({ model: 'slim', backend: st.backend, thread: st.thread }, getScale()))
+    .catch(() => {});
+  if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 2500 });
+  else setTimeout(go, 800);
+}
+
 el.btn.addEventListener('click', enhance);
 $('#cancelBtn').addEventListener('click', () => { state.cancel = true; el.status.textContent = 'Cancelling after the current tile…'; });
 
@@ -248,7 +268,7 @@ async function enhance() {
     const { upscaleCanvas } = await import('./upscaler.js');
     const info = await upscaleCanvas(
       state.canvas, s,
-      { model, tile: st.tile, overlap: st.overlap, recover: st.recover, backend: st.backend, thread: st.thread },
+      { model, tile: st.tile, overlap: st.overlap, recover: st.recover, backend: st.backend, thread: st.thread, perf: st.performance },
       (t) => { el.status.textContent = t; },
       (p, eta) => paint(p, eta ? ` · ${fmtEta(eta)}` : ''),
       () => state.cancel
@@ -296,7 +316,7 @@ async function showResult(info, pngBlob, scale, cat) {
   el.after.src = state.resultUrl;
   el.outDims.textContent = `${canvas.width} × ${canvas.height} px`;
   el.outSize.textContent = `PNG ${fmtBytes(pngBlob.size)}`;
-  el.outBackend.textContent = `${MODEL_NAMES[info.model]} · ${info.backend} · ${info.tile}px tiles · ${info.thread === 'worker' ? 'background thread' : 'main thread'}${info.level ? ' · safe GPU mode ' + info.level : ''}${state.alpha ? ' · transparency resized with standard interpolation' : ''}${info.suspect ? ` · ⚠ ${info.suspect} tile(s) looked unusual. If you see blocky areas, set Processor to CPU only in Settings, or use the Fast model.` : ''}`;
+  el.outBackend.textContent = `${MODEL_NAMES[info.model]} · ${info.backend} · ${info.tile}px tiles · ${info.thread === 'worker' ? 'background thread' : 'main thread'}${info.level ? ' · fallback mode ' + info.level : ''}${state.alpha ? ' · transparency resized with standard interpolation' : ''}${info.suspect ? ` · ⚠ ${info.suspect} tile(s) looked unusual. If you see blocky areas, set Processor to CPU only in Settings, or use the Fast model.` : ''}`;
   setZoom(1);
   setPos(50);
   show(el.result);
@@ -311,22 +331,31 @@ async function showResult(info, pngBlob, scale, cat) {
 }
 
 let dragging = false;
-function setPos(p) {
-  p = Math.min(100, Math.max(0, p));
-  el.stage.style.setProperty('--pos', p + '%');
-  el.handle.setAttribute('aria-valuenow', Math.round(p));
+let posPct = 50;
+let dragX = 0;
+let dragRaf = 0;
+function applyPos() {
+  // Compositor-only: just a pixel offset in a CSS variable, no layout or repaint of the photo.
+  el.stage.style.setProperty('--px', (posPct / 100) * el.stage.clientWidth + 'px');
+  el.handle.setAttribute('aria-valuenow', Math.round(posPct));
 }
+function setPos(p) { posPct = Math.min(100, Math.max(0, p)); applyPos(); }
+if ('ResizeObserver' in window) new ResizeObserver(applyPos).observe(el.stage);
 el.handle.addEventListener('pointerdown', (e) => { dragging = true; el.handle.setPointerCapture(e.pointerId); });
 el.handle.addEventListener('pointermove', (e) => {
   if (!dragging) return;
-  const r = el.stage.getBoundingClientRect();
-  setPos(((e.clientX - r.left) / r.width) * 100);
+  dragX = e.clientX;
+  if (dragRaf) return;
+  dragRaf = requestAnimationFrame(() => {
+    dragRaf = 0;
+    const r = el.stage.getBoundingClientRect();
+    setPos(((dragX - r.left) / r.width) * 100);
+  });
 });
 ['pointerup', 'pointercancel'].forEach((t) => el.handle.addEventListener(t, () => { dragging = false; }));
 el.handle.addEventListener('keydown', (e) => {
-  const v = Number(el.handle.getAttribute('aria-valuenow'));
-  if (e.key === 'ArrowLeft') setPos(v - 5);
-  if (e.key === 'ArrowRight') setPos(v + 5);
+  if (e.key === 'ArrowLeft') setPos(posPct - 5);
+  if (e.key === 'ArrowRight') setPos(posPct + 5);
 });
 
 const ZOOMS = [1, 1.5, 2, 3, 4];
@@ -474,6 +503,24 @@ if ('IntersectionObserver' in window) {
     });
   }, { rootMargin: '-40% 0px -55% 0px' });
   ['workspace', 'gallery', 'features', 'faq'].forEach((id) => { const n = document.getElementById(id); if (n) io.observe(n); });
+}
+
+/* ---------- Model cache, reveal-on-scroll, idle work ---------- */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+}
+$('#clearModels').addEventListener('click', async () => {
+  const b = $('#clearModels');
+  try { await caches.delete('pbai-models-v1'); b.textContent = 'Cleared ✓'; } catch { b.textContent = 'Nothing to clear'; }
+  setTimeout(() => { b.textContent = 'Clear downloaded AI models'; }, 2000);
+});
+if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const items = [...document.querySelectorAll('.panel,.tile,.stats>div,.powered')];
+  items.forEach((n, i) => { n.classList.add('reveal'); n.style.setProperty('--i', i % 4); });
+  const rio = new IntersectionObserver((es) => es.forEach((en) => {
+    if (en.isIntersecting) { en.target.classList.add('in'); rio.unobserve(en.target); }
+  }), { rootMargin: '0px 0px -6% 0px' });
+  items.forEach((n) => rio.observe(n));
 }
 
 /* ---------- Start ---------- */

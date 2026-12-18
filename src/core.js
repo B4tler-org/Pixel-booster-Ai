@@ -1,5 +1,6 @@
 // Shared AI core. Runs inside a Web Worker (preferred) or on the main thread (fallback).
 import * as tf from '@tensorflow/tfjs';
+import '@tensorflow/tfjs-backend-webgpu';
 import Upscaler from 'upscaler';
 
 const LOADERS = {
@@ -8,12 +9,21 @@ const LOADERS = {
   thick:  { 2: () => import('@upscalerjs/esrgan-thick/2x'),  4: () => import('@upscalerjs/esrgan-thick/4x') }
 };
 
-// Safer GPU modes, tried in order if the output looks corrupted (some phone GPUs miscompute).
-const LEVELS = [
+// WebGL variants, from normal to most conservative (some phone GPUs miscompute the default shaders).
+const GL_FLAGS = [
   {},
   { WEBGL_PACK: false, WEBGL_CONV_IM2COL: false },
   { WEBGL_PACK: false, WEBGL_CONV_IM2COL: false, WEBGL_FORCE_F16_TEXTURES: false, WEBGL_DELETE_TEXTURE_THRESHOLD: 0 }
 ];
+
+// Ordered list of ways to run the model. Mode 0 is tried first; a caller can restart at a later mode.
+function buildModes(pref, useWebGPU) {
+  if (pref === 'cpu') return [];
+  const m = [];
+  if (useWebGPU && pref !== 'webgl' && typeof navigator !== 'undefined' && navigator.gpu) m.push({ b: 'webgpu' });
+  GL_FLAGS.forEach((flags) => m.push({ b: 'webgl', flags }));
+  return m;
+}
 
 // Independent CPU sanity check: a correct upscale must look like the source when averaged back down.
 function verify(src, sw, sh, vals, ow, oh) {
@@ -47,8 +57,11 @@ export function createCore() {
   let upscaler = null;
   let key = null;
   let backend = null;
-  let backendPref = null;
+  let pref = null;
+  let modes = [];
   let level = 0;
+
+  const info = () => ({ backend, level, maxLevel: Math.max(0, modes.length - 1) });
 
   function dropModel() {
     if (upscaler && upscaler.dispose) upscaler.dispose();
@@ -56,39 +69,34 @@ export function createCore() {
     key = null;
   }
 
-  async function start(pref) {
-    backendPref = pref;
-    backend = null;
-    dropModel();
-    if (pref !== 'cpu') {
+  async function activate() {
+    for (; level < modes.length; level++) {
+      const m = modes[level];
       try {
-        const flags = LEVELS[level];
-        Object.keys(flags).forEach((f) => tf.env().set(f, flags[f]));
-        if (await tf.setBackend('webgl')) {
+        Object.keys(m.flags || {}).forEach((f) => tf.env().set(f, m.flags[f]));
+        if (await tf.setBackend(m.b)) {
           await tf.ready();
-          backend = 'WebGL';
-          return backend;
+          backend = m.b === 'webgpu' ? 'WebGPU' : 'WebGL';
+          return info();
         }
       } catch (e) {
-        console.warn('WebGL unavailable', e);
+        console.warn(m.b + ' failed to start', e);
       }
     }
     await tf.setBackend('cpu');
     await tf.ready();
     backend = pref === 'cpu' ? 'CPU (forced)' : 'CPU (slow)';
-    return backend;
+    return info();
   }
 
-  async function init(pref) {
-    if (backend && backendPref === pref) return backend;
-    return start(pref);
-  }
-
-  async function setLevel(l) {
-    level = Math.min(l, LEVELS.length - 1);
+  // startLevel lets a fresh worker begin at a more conservative mode.
+  async function init(p, startLevel = 0, useWebGPU = false) {
+    pref = p;
+    modes = buildModes(p, useWebGPU);
+    level = Math.min(startLevel, Math.max(0, modes.length - 1));
+    backend = null;
     dropModel();
-    try { tf.removeBackend('webgl'); } catch { /* not registered */ }
-    return start(backendPref || 'auto');
+    return activate();
   }
 
   async function load(model, scale) {
@@ -132,5 +140,5 @@ export function createCore() {
 
   function dispose() { dropModel(); }
 
-  return { init, load, run, setLevel, dispose };
+  return { init, load, run, dispose };
 }

@@ -5,6 +5,7 @@ export const DEFAULTS = {
   scale: 2,           // 2 | 4
   model: 'slim',      // slim | medium | thick
   backend: 'auto',    // auto | cpu
+  performance: 'smooth', // smooth | balanced | fast
   thread: 'worker',   // worker (background thread) | main
   tile: 'auto',       // auto | 128 | 192 | 256 | 384
   overlap: 16,        // pixels of tile overlap

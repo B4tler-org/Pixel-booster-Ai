@@ -32,7 +32,7 @@
   <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Choose an image">
     <div class="dz-icon">⬆</div>
     <strong>Tap to choose an image</strong>
-    <span>or drag and drop · JPG, PNG, WEBP · up to 25 MB</span>
+    <span>or drag and drop · JPG, PNG, WEBP · up to 50 MB</span>
   </div>
   <input id="file" type="file" accept="image/jpeg,image/png,image/webp" hidden />
   <p id="error" class="msg error" role="alert" hidden></p>
@@ -76,6 +76,7 @@
   <div id="progress" class="progress" hidden>
     <div class="bar"><div id="barFill"></div></div>
     <p id="status" class="muted small" aria-live="polite"></p>
+    <button id="cancelBtn" class="btn small ghost" type="button">Cancel</button>
   </div>
   <p class="muted small">AI-generated detail is an estimate. It can look convincing but is not the true original detail.</p>
 </section>
@@ -151,7 +152,7 @@
 <section id="faq" class="card">
   <h2>FAQ</h2>
   <details><summary>Does the AI recover the real original detail?</summary><p class="muted">No. The model predicts plausible detail from patterns it learned. Results are estimates.</p></details>
-  <details><summary>Why did it say my image is too large?</summary><p class="muted">Output is limited to 16 megapixels to avoid crashing your browser. Try a smaller image or 2x.</p></details>
+  <details><summary>Why did it say my image is too large?</summary><p class="muted">Output is limited to 50 megapixels to avoid crashing your browser. Large photos are processed tile by tile, so they work but take longer. Try 2x or a smaller image.</p></details>
   <details><summary>Why is processing slow?</summary><p class="muted">Your device does the work. Phones without WebGL fall back to the CPU, which is much slower.</p></details>
   <details><summary>Is transparency kept?</summary><p class="muted">Yes for PNG/WEBP. The model processes color only, so transparency is resized with standard smooth interpolation and re-applied.</p></details>
   <details><summary>Can I use it offline?</summary><p class="muted">Not at first. The model must download once from a public CDN.</p></details>

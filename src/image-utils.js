@@ -1,7 +1,7 @@
 export const ACCEPT = ['image/jpeg', 'image/png', 'image/webp'];
-export const MAX_FILE_BYTES = 25 * 1024 * 1024;
-export const OUT_WARN_PX = 4e6;
-export const OUT_MAX_PX = 16e6;
+export const MAX_FILE_BYTES = 50 * 1024 * 1024;
+export const OUT_WARN_PX = 12e6;
+export const OUT_MAX_PX = 50e6;
 
 export function fmtBytes(b) {
   if (b < 1024) return b + ' B';
@@ -12,7 +12,7 @@ export function fmtBytes(b) {
 export function validateFile(file) {
   if (!file) return 'No file selected.';
   if (!ACCEPT.includes(file.type)) return 'Unsupported format. Please choose a JPG, PNG or WEBP image.';
-  if (file.size > MAX_FILE_BYTES) return `This file is ${fmtBytes(file.size)}. The maximum is 25 MB.`;
+  if (file.size > MAX_FILE_BYTES) return `This file is ${fmtBytes(file.size)}. The maximum is 50 MB.`;
   if (file.size === 0) return 'This file is empty.';
   return null;
 }

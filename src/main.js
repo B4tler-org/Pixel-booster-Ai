@@ -9,7 +9,7 @@ const show = (el, on = true) => { el.hidden = !on; };
 
 const state = {
   file: null, canvas: null, alpha: false, busy: false,
-  origUrl: null, resultUrl: null, result: null, scale: 2, zoom: 1, history: []
+  origUrl: null, resultUrl: null, result: null, scale: 2, zoom: 1, history: [], cancel: false
 };
 
 const el = {
@@ -91,11 +91,11 @@ function updateWarn() {
   let cls = 'msg warn';
   el.btn.disabled = false;
   if (outPx > OUT_MAX_PX) {
-    msg = `The result would be ${mp} MP, above the 16 MP safety limit. Choose a smaller image or ${s === 4 ? '2x' : 'a smaller image'}.`;
+    msg = `The result would be ${mp} MP, above the 50 MP safety limit. Choose a smaller image${s === 4 ? ' or 2x' : ''}.`;
     cls = 'msg error';
     el.btn.disabled = true;
   } else if (outPx > OUT_WARN_PX) {
-    msg = `Large job: the result will be ${mp} MP. It may be slow and could run out of memory on some phones.`;
+    msg = `Large job: the result will be ${mp} MP. It is processed tile by tile and may take several minutes. Keep this tab open and the screen on.`;
   } else if (navigator.deviceMemory && navigator.deviceMemory <= 2) {
     msg = 'This device reports low memory. Close other tabs before enhancing.';
   }
@@ -106,6 +106,7 @@ function updateWarn() {
 
 /* ---------- Enhance ---------- */
 el.btn.addEventListener('click', enhance);
+$('#cancelBtn').addEventListener('click', () => { state.cancel = true; el.status.textContent = 'Cancelling after the current tile…'; });
 
 async function enhance() {
   if (state.busy || !state.canvas) return;
@@ -113,9 +114,10 @@ async function enhance() {
   const cat = getCat();
   const outPx = state.canvas.width * s * state.canvas.height * s;
   if (outPx > OUT_MAX_PX) return updateWarn();
-  if (outPx > OUT_WARN_PX && !confirm('This is a large image and may use a lot of memory. Continue?')) return;
+  if (outPx > OUT_WARN_PX && !confirm('This is a large image. It may take several minutes and use a lot of memory. Continue?')) return;
 
   state.busy = true;
+  state.cancel = false;
   el.btn.disabled = true;
   el.btn.textContent = 'Processing…';
   show(el.prog);
@@ -129,7 +131,8 @@ async function enhance() {
     const { canvas, backend } = await upscaleCanvas(
       state.canvas, s,
       (t) => { el.status.textContent = t; },
-      (p) => { el.fill.style.width = Math.round(p * 100) + '%'; el.status.textContent = `Enhancing… ${Math.round(p * 100)}%`; }
+      (p, d, t) => { el.fill.style.width = Math.round(p * 100) + '%'; el.status.textContent = `Enhancing… ${Math.round(p * 100)}% (tile ${d}/${t})`; },
+      () => state.cancel
     );
     if (state.alpha) applyAlpha(canvas, state.canvas);
     const png = await encode(canvas, 'image/png');
@@ -138,6 +141,7 @@ async function enhance() {
     el.status.textContent = 'Done.';
   } catch (e) {
     console.error(e);
+    if (e && e.name === 'Cancelled') { el.status.textContent = 'Cancelled.'; return; }
     const m = String(e && e.message || e).toLowerCase();
     let msg = 'Processing failed. Try a smaller image or 2x.';
     if (m.includes('memory') || m.includes('webgl') || m.includes('texture') || m.includes('context')) {
@@ -145,7 +149,7 @@ async function enhance() {
     } else if (m.includes('fetch') || m.includes('network') || m.includes('load')) {
       msg = 'Could not download the AI model. Check your connection and try again.';
     }
-    setError(msg);
+    setError(msg + ' [Details: ' + String((e && e.message) || e).slice(0, 220) + ']');
     show(el.prog, false);
   } finally {
     if (wake) wake.release().catch(() => {});

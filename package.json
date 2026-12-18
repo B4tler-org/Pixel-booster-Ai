@@ -7,7 +7,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@tensorflow/tfjs": "^4.22.0",
+    "@tensorflow/tfjs": "~4.11.0",
     "@upscalerjs/esrgan-slim": "latest",
     "upscaler": "latest"
   },
